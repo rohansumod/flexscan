@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexScan socket in mixed reality</title>
+<meta name="claude:search" content="An interactive 3D model of the FlexScan prosthetic arm socket: a zone-graded 3D-printed shell, flexible relief windows, a medical-grade silicone liner, thin-film pressure sensors and a clip-on green, yellow and red pressure-alert light, with a prosthetic hand. Tap any part to learn what it does, cut the socket open, explode the layers, and squeeze the grip slider to see the alert change. On a Meta Quest headset it can enter mixed reality and fit the prosthesis onto your own tracked hand.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1522;--panel:#111f33;--ink:#ecf3ff;--mute:#9fb2cc;--line:#22395a;--teal:#4fd1c5;--orange:#e0782f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100vh;height:100dvh}
+#stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 45% 40%,#1b3557 0%,#0b1522 72%)}
+#stage.bp{background-color:#0d3b78;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px),linear-gradient(#ffffff2a 1px,transparent 1px),linear-gradient(90deg,#ffffff2a 1px,transparent 1px);background-size:20px 20px,20px 20px,100px 100px,100px 100px}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#hint{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mute);background:#0b1522cc;padding:6px 10px;border-radius:8px;pointer-events:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+#info{position:absolute;z-index:5;width:min(310px,calc(100% - 24px));background:#111f33f2;border:1px solid var(--teal);border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px #0008;font-size:14px;line-height:1.5}
+#info[hidden]{display:none}
+#info h4{margin:0 32px 6px 0;font-size:16px;color:var(--teal)}
+#info p{margin:0}
+#infoX{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;border-radius:8px;font-size:18px}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+h1{font-size:30px;line-height:1.05;margin:0}
+.sub{color:var(--mute);margin:6px 0 0;font-size:14px}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #35557f;background:#173055;color:var(--ink);cursor:pointer}
+button:hover{background:#1e3d6b}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button[aria-pressed=true]{background:var(--teal);color:#062421;border-color:var(--teal);font-weight:700}
+#xr{width:100%;background:var(--orange);border-color:var(--orange);color:#1d0d02;font-weight:700;font-size:17px;min-height:52px}
+#xrmsg{font-size:14px;color:#ffd2b0;margin:8px 0 0}
+#xrmsg[hidden]{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+label.chk{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--teal)}
+.sw{width:14px;height:14px;border-radius:4px;flex:none}
+input[type=range]{width:100%;accent-color:var(--teal);height:28px}
+.alert{display:flex;align-items:center;gap:10px;background:#0b1522;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.dot{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:0 0 12px currentColor}
+details{border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:#cfdbee}
+summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px}
+details ol{padding-left:20px;margin:8px 0 0}
+details li{margin:4px 0}
+code{background:#0b1522;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.note{font-size:12px;color:var(--mute);margin:0}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <div id="loading">Loading 3D model…</div>
+    <div id="hint">Tap any part to see what it is · drag to rotate · pinch or scroll to zoom</div>
+    <div id="info" hidden role="dialog" aria-live="polite"><button id="infoX" type="button" aria-label="Close">×</button><h4 id="infoT"></h4><p id="infoD"></p></div>
+  </div>
+  <aside>
+    <div>
+      <h1>FlexScan socket in mixed reality</h1>
+      <p class="sub">Team 8's dual-state scanned, zone-graded prosthetic arm socket with a silicone liner and pressure alerts. Look around it here, or wear it on your own hand with a Quest headset.</p>
+    </div>
+    <div>
+      <button id="xr" type="button">Enter mixed reality</button>
+      <p id="xrmsg" hidden></p>
+    </div>
+    <div>
+      <h2>Grip strength (simulated socket pressure)</h2>
+      <input id="grip" type="range" min="0" max="100" value="0" aria-label="Grip strength">
+      <div class="alert" id="alert"><span class="dot" id="adot" style="color:#3ddc84;background:#3ddc84"></span><span id="atxt"><b>Green:</b> safe pressure</span></div>
+    </div>
+    <div>
+      <h2>Muscle signals (EMG, simulated)</h2>
+      <canvas id="emg" width="680" height="240" style="width:100%;border-radius:10px;border:1px solid var(--line);display:block" aria-label="Simulated EMG signals from the flexor and extensor muscles"></canvas>
+      <p class="note" style="margin-top:6px">Squeezing fires the flexors (close). Opening quickly fires the extensors (open). In the headset this follows your real hand.</p>
+    </div>
+    <div>
+      <h2>View</h2>
+      <div class="row">
+        <button id="cut" type="button" aria-pressed="false">Cutaway</button>
+        <button id="explode" type="button" aria-pressed="false">Explode layers</button>
+        <button id="bp" type="button" aria-pressed="false">Blueprint</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="wearL" type="button" aria-pressed="false">Left hand</button>
+        <button id="wearR" type="button" aria-pressed="true">Right hand</button>
+      </div>
+    </div>
+    <div>
+      <h2>Layers</h2>
+      <div id="layers"></div>
+    </div>
+    <details>
+      <summary>How to use it on your Meta Quest 3S</summary>
+      <p style="margin:8px 0 0">The headset needs to open this page from its own secure web address, so the mixed-reality button may not work from inside Claude.</p>
+      <ol>
+        <li>On a computer, save this page's file as <code>index.html</code>.</li>
+        <li>Go to github.com, sign in, and create a new public repository (for example <code>flexscan-xr</code>).</li>
+        <li>Choose <b>Add file → Upload files</b>, upload <code>index.html</code>, and commit.</li>
+        <li>Open <b>Settings → Pages</b>, set the source to the <b>main</b> branch, root folder, and save.</li>
+        <li>After a minute you get an address like <code>https://yourname.github.io/flexscan-xr/</code>.</li>
+        <li>Open that address in the Quest's <b>Browser</b>, tap <b>Enter mixed reality</b>, and allow hand tracking.</li>
+        <li>Put your controllers down and hold up your hand. The socket fits on your forearm and the prosthetic hand covers yours.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>In the headset:</b> squeeze your hand to close the prosthetic fingers and push the alert light from green to yellow to red. Point your other index finger at a part to see its name. A row of tabs floats in front of you, a little below eye level, with a live EMG readout above it: tap Cutaway, Explode, Blueprint, Hand, Swap arm or Move bar with either index finger. The prosthetic fingers copy each of your real fingers. Move bar brings the tabs back in front of you if you turn around.</p>
+    </details>
+    <p class="note">A visual model for learning, based on the Team 8 FlexScan report. It is not a medical device or a fitted prosthesis. In the headset, grip strength stands in for socket pressure as a demo; the real design reads FSR strips inside the liner.</p>
+  </aside>
+</main>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+$('loading').remove();
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 50);
+camera.position.set(0.18, 0.2, 0.55);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 0.15; controls.maxDistance = 2;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.5, 1, 0.7); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fc4ff, 0.6); fill.position.set(-0.6, -0.3, -0.5); scene.add(fill);
+
+// ---------- materials ----------
+const M = {
+  shell: new THREE.MeshStandardMaterial({color:0x2d4569, roughness:0.55, side:THREE.DoubleSide}),
+  relief: new THREE.MeshStandardMaterial({color:0xf3c48a, roughness:0.6, side:THREE.DoubleSide}),
+  liner: new THREE.MeshStandardMaterial({color:0x9edfd6, roughness:0.35, transparent:true, opacity:0.88, side:THREE.DoubleSide}),
+  skin: new THREE.MeshStandardMaterial({color:0xf2c9a6, roughness:0.7, side:THREE.DoubleSide}),
+  bone: new THREE.MeshStandardMaterial({color:0xf4eedb, roughness:0.6}),
+  fsr: new THREE.MeshStandardMaterial({color:0x2e8b57, emissive:0x2e8b57, emissiveIntensity:0.6, roughness:0.4}),
+  distal: new THREE.MeshStandardMaterial({color:0xc0571f, roughness:0.5}),
+  metal: new THREE.MeshStandardMaterial({color:0x9aa4b2, roughness:0.3, metalness:0.8}),
+  vent: new THREE.MeshStandardMaterial({color:0x0c1420, roughness:0.9}),
+  ledBox: new THREE.MeshStandardMaterial({color:0x2e3440, roughness:0.5}),
+  hand: new THREE.MeshStandardMaterial({color:0x3a414c, roughness:0.45, metalness:0.2, side:THREE.DoubleSide}),
+  joint: new THREE.MeshStandardMaterial({color:0x8b96a6, roughness:0.35, metalness:0.6}),
+  pad: new THREE.MeshStandardMaterial({color:0x1b1f25, roughness:0.95}),
+  emg: new THREE.MeshStandardMaterial({color:0xd4a843, roughness:0.3, metalness:0.8}),
+  emgHouse: new THREE.MeshStandardMaterial({color:0x5a3d8a, roughness:0.5}),
+  ctrl: new THREE.MeshStandardMaterial({color:0x22262e, roughness:0.5}),
+  wireF: new THREE.MeshStandardMaterial({color:0xb04ce0, roughness:0.5}),
+  wireE: new THREE.MeshStandardMaterial({color:0xe0a14c, roughness:0.5})
+};
+const LED_COL = [0x3ddc84, 0xf5c542, 0xff4d4d];
+const ledMats = LED_COL.map(c => new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:0.1, roughness:0.3}));
+
+// ---------- part info (from the FlexScan report) ----------
+const INFO = {
+  shell:['Zone-graded 3D-printed socket shell','The rigid outer frame, designed in Fusion 360 from the relaxed and flexed scans. A stiff material (nylon, polypropylene or reinforced PETG) transfers arm motion cleanly (Hooke\'s law, σ = Eε), while thin walls in low-stress areas keep it light to lower elbow torque (τ = r × F).'],
+  relief:['Flexible relief windows','Thinner, slightly flexible wall zones over muscles that bulge when you flex and over bony spots. They come from overlaying the relaxed and flexed scans, with 1–2 mm of relief so pressure spreads over soft tissue (P = F/A).'],
+  liner:['Medical-grade silicone liner','A soft, low-stiffness ISO 10993 silicone layer that cushions bony spots and cuts down on rashes. Its friction (F_f = μN) holds the socket steady without cutting off blood flow.'],
+  fsr:['Thin-film FSR pressure strips','Force-sensitive resistors sealed in a waterproof pocket between the liner and the shell, placed over the bony hotspots found in the scan. As force rises, their resistance drops, so a tiny microcontroller can tell how hard the socket is pressing.'],
+  led:['Clip-on pressure-alert light','Reads the FSR strips. Green = safe. Yellow = getting tight (about 20–25 mmHg). Red = ulcer-risk pressure, near the ~32 mmHg capillary closing pressure. It warns the user before a sore forms, and it clips off so it can be swapped.'],
+  vent:['Ventilation slots','Slots cut in low-stress areas of the shell to let heat and sweat escape, since trapped moisture under silicone softens skin and raises rash risk.'],
+  distal:['Reinforced distal mount','The thick, rigid end of the socket that holds the wrist and hand. It is printed with 60–80% infill and layers aligned to the load path to stop 3D-print layer cracking under lifting.'],
+  wrist:['Wrist connector','Joins the socket\'s distal mount to the prosthetic hand (the terminal device).'],
+  limb:['Residual limb','The user\'s forearm. FlexScan scans it twice with the EinScan Medixa, relaxed and flexed, to map where muscles bulge and where bones sit just under the skin.'],
+  bone:['Radius and ulna','The two forearm bones. Bony spots like the radial head and ulna are where a rigid socket presses hardest and pressure ulcers start, so FlexScan puts relief and FSR sensors there.'],
+  emg:['EMG electrodes (myoelectric sensors)','Surface electrodes held against the skin that pick up the tiny electrical signals muscles make when they contract (microvolts to millivolts). One sits over the forearm flexors (signal = close the hand) and one over the extensors (signal = open). The report notes a loose socket breaks electrode contact, which a dual-state fit helps prevent. Added to this model to show a myoelectric arm; the sensors are not part of the FlexScan design itself.'],
+  controller:['Myoelectric controller & battery','Amplifies and filters the EMG signals, then drives the motors in the hand. Stronger flexor signal = stronger, faster grip. Added to this model for illustration.'],
+  hand:['Prosthetic hand (terminal device)','The hand attached to the socket, like a myoelectric hand that reads muscle signals to move the fingers. It isn\'t part of the FlexScan design itself, which focuses on the socket fit.']
+};
+
+// ---------- geometry helpers (wrist frame: +Z toward elbow, +Y back of hand) ----------
+const Z0 = 0.02, Z1 = 0.25, EX = 1.2, EY = 0.85;
+const limbR = z => { const t = Math.min(1, Math.max(0, (z - Z0) / (Z1 - Z0))); return 0.026 + 0.017 * t + 0.004 * Math.sin(Math.PI * t); };
+const CUT0 = Math.PI / 2, CUT1 = Math.PI; // removed quadrant in cutaway (x>0, y>0)
+function keptRanges(a0, a1, cut){
+  if (!cut) return [[a0, a1]];
+  const out = [];
+  for (const [s, e] of [[a0, a1], [a0 - 2*Math.PI, a1 - 2*Math.PI], [a0 + 2*Math.PI, a1 + 2*Math.PI]]){
+    // subtract (CUT0, CUT1)
+    if (e <= CUT0 || s >= CUT1) { if (e > 0 && s < 2*Math.PI) out.push([Math.max(s,0), Math.min(e,2*Math.PI)]); continue; }
+    if (s < CUT0) out.push([Math.max(s,0), CUT0]);
+    if (e > CUT1) out.push([CUT1, Math.min(e, 2*Math.PI)]);
+  }
+  return out.filter(([s,e]) => e - s > 1e-3);
+}
+function lathe(rf, z0, z1, a0, a1, cut){
+  const pts = [];
+  for (let i = 0; i <= 24; i++){ const z = z0 + (z1 - z0) * i / 24; pts.push(new THREE.Vector2(rf(z), z)); }
+  const geos = keptRanges(a0, a1, cut).map(([s, e]) => {
+    const g = new THREE.LatheGeometry(pts, Math.max(4, Math.round(48 * (e - s) / (2*Math.PI))), s, e - s);
+    g.rotateX(Math.PI / 2); g.scale(EX, EY, 1); return g;
+  });
+  return geos;
+}
+function onSurface(mesh, rf, phi, z, lift){
+  const r = rf(z) + lift;
+  const x = r * Math.sin(phi) * EX, y = -r * Math.cos(phi) * EY;
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = Math.atan2(y, x) - Math.PI / 2;
+}
+
+// ---------- build the prosthesis ----------
+const root = new THREE.Group(); scene.add(root);
+const parts = {};   // key -> Group
+const pickables = [];
+const base = {};    // exploded offsets
+function partGroup(key, explode){ const g = new THREE.Group(); g.userData.part = key; root.add(g); parts[key] = g; base[key] = explode; return g; }
+function addMesh(g, geo, mat, key){ const m = new THREE.Mesh(geo, mat); m.userData.part = key || g.userData.part; g.add(m); pickables.push(m); return m; }
+function clearGroup(g){ for (const c of [...g.children]){ g.remove(c); const i = pickables.indexOf(c); if (i >= 0) pickables.splice(i, 1); c.geometry && c.geometry.dispose(); } }
+
+const gLimb = partGroup('limb', [0,0,0]);
+const gLiner = partGroup('liner', [0,0.03,0]);
+const gFsr = partGroup('fsr', [0,0.045,0]);
+const gShell = partGroup('shell', [0,0.07,0]);
+const gLed = partGroup('led', [0,0.11,0]);
+const gDistal = partGroup('distal', [0,0,-0.03]);
+const gEmg = partGroup('emg', [0,-0.06,0]);
+const gHand = partGroup('hand', [0,0,-0.07]);
+
+let cut = false, side = 1, blueprint = false; // side: 1 = right hand, -1 = left
+const bpMat = new THREE.MeshBasicMaterial({color:0x2a7de1, transparent:true, opacity:0.14, depthWrite:false, side:THREE.DoubleSide});
+const bpLine = new THREE.LineBasicMaterial({color:0xdff1ff, transparent:true, opacity:0.9});
+function applyBlueprint(on){
+  root.traverse(o => {
+    if (!o.isMesh || ledMats.includes(o.material) || (o.userData.orig && ledMats.includes(o.userData.orig))) return;
+    if (on){
+      if (!o.userData.orig) o.userData.orig = o.material;
+      o.material = bpMat;
+      if (!o.userData.edges){ const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), bpLine); e.userData.isEdge = true; o.add(e); o.userData.edges = e; }
+      o.userData.edges.visible = true;
+    } else if (o.userData.orig){
+      o.material = o.userData.orig; if (o.userData.edges) o.userData.edges.visible = false;
+    }
+  });
+  callouts.forEach(c => c.visible = on);
+}
+const callouts = [];
+const linerR = z => limbR(z) + 0.004, shellR = z => limbR(z) + 0.011;
+
+function buildBody(){
+  [gLimb, gLiner, gFsr, gShell, gLed, gDistal, gEmg].forEach(clearGroup);
+  for (const g of lathe(limbR, Z0 + 0.01, Z1, 0, 2*Math.PI, cut)) addMesh(gLimb, g, M.skin, 'limb');
+  for (const x of [-0.012, 0.012]){
+    const b = new THREE.CylinderGeometry(x < 0 ? 0.0065 : 0.0075, 0.007, Z1 - Z0 - 0.01, 14); b.rotateX(Math.PI/2); b.translate(x, 0, (Z0 + Z1) / 2 + 0.005);
+    addMesh(gLimb, b, M.bone, 'bone');
+  }
+  for (const g of lathe(linerR, Z0 + 0.025, Z1 - 0.005, 0, 2*Math.PI, cut)) addMesh(gLiner, g, M.liner, 'liner');
+  for (const g of lathe(shellR, Z0 + 0.035, Z1 - 0.02, 0, 2*Math.PI, cut)) addMesh(gShell, g, M.shell, 'shell');
+  for (const c of [Math.PI/2, 3*Math.PI/2])
+    for (const g of lathe(z => shellR(z) + 0.0015, 0.095, 0.195, c - 0.45, c + 0.45, cut)) addMesh(gShell, g, M.relief, 'relief');
+  for (const z of [0.12, 0.145, 0.17]){
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.003, 0.006), M.vent); v.userData.part = 'vent';
+    onSurface(v, shellR, 1.78 * Math.PI, z, 0.0012); gShell.add(v); pickables.push(v);
+  }
+  for (const phi of [Math.PI/2, 3*Math.PI/2]){
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.0018, 0.045), M.fsr); f.userData.part = 'fsr';
+    onSurface(f, z => limbR(z) + 0.0075, phi, 0.175, 0); gFsr.add(f); pickables.push(f);
+  }
+  // LED clip
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.011, 0.04), M.ledBox); box.userData.part = 'led';
+  onSurface(box, shellR, 1.12 * Math.PI, 0.155, 0.006); gLed.add(box); pickables.push(box);
+  ledMats.forEach((m, i) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 16, 12), m); s.userData.part = 'led'; s.position.set(0, 0.0065, -0.012 + i * 0.012); box.add(s); pickables.push(s); });
+  // distal mount + wrist
+  const d = new THREE.CylinderGeometry(0.029, 0.031, 0.028, 32); d.rotateX(Math.PI/2); d.scale(EX, EY, 1); d.translate(0, 0, 0.045);
+  addMesh(gDistal, d, M.distal, 'distal');
+  const w = new THREE.CylinderGeometry(0.018, 0.018, 0.04, 24); w.rotateX(Math.PI/2); w.translate(0, 0, 0.012);
+  addMesh(gDistal, w, M.metal, 'wrist');
+  // EMG electrodes: flexors (ventral) and extensors (dorsal-ish), touching the skin through the liner
+  const EL = [[0.02 * Math.PI, 0.18, M.wireF], [0.88 * Math.PI, 0.2, M.wireE]];
+  const ctrlPhi = 1.9 * Math.PI, ctrlZ = 0.085;
+  for (const [phi, z, wm] of EL){
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.003, 20), M.emg); pad.userData.part = 'emg';
+    onSurface(pad, z => limbR(z) + 0.0018, phi, z, 0); gEmg.add(pad); pickables.push(pad);
+    for (const dx of [-0.004, 0.004]){ const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0016, 8, 6), M.metal); dot.position.set(dx, -0.0018, 0); dot.userData.part = 'emg'; pad.add(dot); pickables.push(dot); }
+    const house = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.006, 20), M.emgHouse); house.userData.part = 'emg';
+    onSurface(house, shellR, phi, z, 0.002); gEmg.add(house); pickables.push(house);
+    const pts = [];
+    for (let i = 0; i <= 16; i++){ const t = i / 16; let dp = ctrlPhi - phi; if (dp > Math.PI) dp -= 2 * Math.PI; if (dp < -Math.PI) dp += 2 * Math.PI;
+      const ph = phi + dp * t, zz = z + (ctrlZ - z) * t, r = shellR(zz) + 0.0035;
+      pts.push(new THREE.Vector3(r * Math.sin(ph) * EX, -r * Math.cos(ph) * EY, zz)); }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0011, 6), wm); tube.userData.part = 'emg'; gEmg.add(tube); pickables.push(tube);
+  }
+  const ctrl = new THREE.Mesh(new RoundedBoxGeometry(0.028, 0.012, 0.036, 2, 0.003), M.ctrl); ctrl.userData.part = 'controller';
+  onSurface(ctrl, shellR, ctrlPhi, ctrlZ, 0.007); gEmg.add(ctrl); pickables.push(ctrl);
+  if (blueprint) applyBlueprint(true);
+}
+
+// prosthetic hand: every segment is placed between joint points, so in the headset it follows each real finger
+const FDEF = [
+  {j:['index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip'], r:0.0098, x:-0.025, s:0.95},
+  {j:['middle-finger-phalanx-proximal','middle-finger-phalanx-intermediate','middle-finger-phalanx-distal','middle-finger-tip'], r:0.0102, x:-0.008, s:1.0},
+  {j:['ring-finger-phalanx-proximal','ring-finger-phalanx-intermediate','ring-finger-phalanx-distal','ring-finger-tip'], r:0.0096, x:0.009, s:0.95},
+  {j:['pinky-finger-phalanx-proximal','pinky-finger-phalanx-intermediate','pinky-finger-phalanx-distal','pinky-finger-tip'], r:0.0086, x:0.025, s:0.8},
+  {j:['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'], r:0.0112, thumb:true}
+];
+const unitSeg = new THREE.CylinderGeometry(0.9, 1, 1, 18); unitSeg.translate(0, 0.5, 0);
+const padGeo = new THREE.BoxGeometry(1.3, 0.42, 0.55); padGeo.translate(0, 0.62, -0.75);
+const fingersXR = []; let palmG = null;
+function buildHand(){
+  clearGroup(gHand); fingersXR.length = 0;
+  palmG = new THREE.Group(); gHand.add(palmG);
+  const palm = new THREE.Mesh(new RoundedBoxGeometry(0.084, 0.027, 0.086, 3, 0.009), M.hand); palm.position.z = -0.046; palm.userData.part = 'hand'; palmG.add(palm); pickables.push(palm);
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.006, 0.06, 2, 0.003), M.joint); plate.position.set(0, 0.015, -0.05); plate.userData.part = 'hand'; palmG.add(plate); pickables.push(plate);
+  const palmPad = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.006, 0.07, 2, 0.003), M.pad); palmPad.position.set(0, -0.015, -0.048); palmPad.userData.part = 'hand'; palmG.add(palmPad); pickables.push(palmPad);
+  for (const f of FDEF){
+    const segs = [], joints = [];
+    for (let k = 0; k < 3; k++){
+      const r = f.r * (1 - k * 0.1);
+      const sm = new THREE.Mesh(unitSeg, M.hand); sm.matrixAutoUpdate = false; sm.userData.part = 'hand'; sm.userData.r = r; gHand.add(sm); pickables.push(sm);
+      if (k === 2){ const pd = new THREE.Mesh(padGeo, M.pad); pd.userData.part = 'hand'; sm.add(pd); pickables.push(pd); }
+      segs.push(sm);
+      const jg = new THREE.Group(); gHand.add(jg);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 16, 12), M.joint); ball.userData.part = 'hand'; jg.add(ball); pickables.push(ball);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.38, r * 0.38, r * 2.5, 12), M.metal); pin.rotation.z = Math.PI / 2; pin.userData.part = 'hand'; jg.add(pin); pickables.push(pin);
+      joints.push(jg);
+    }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(f.r * 0.78, 16, 12), M.hand); cap.userData.part = 'hand'; gHand.add(cap); pickables.push(cap);
+    fingersXR.push({f, segs, joints, cap, pts:[new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]});
+  }
+  if (blueprint) applyBlueprint(true);
+}
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+function placeFinger(F){
+  const P = F.pts;
+  for (let k = 0; k < 3; k++){
+    _y.subVectors(P[k + 1], P[k]); const L = Math.max(_y.length(), 1e-4); _y.divideScalar(L);
+    _x.set(1, 0, 0).addScaledVector(_y, -_y.x); if (_x.lengthSq() < 1e-6) _x.set(0, 1, 0); _x.normalize();
+    _z.crossVectors(_x, _y);
+    _m.makeBasis(_x, _y, _z); _q.setFromRotationMatrix(_m);
+    const r = F.segs[k].userData.r;
+    F.segs[k].matrix.compose(P[k], _q, _s.set(r, L, r)); F.segs[k].matrixWorldNeedsUpdate = true;
+    F.joints[k].position.copy(P[k]); F.joints[k].quaternion.copy(_q);
+  }
+  F.cap.position.copy(P[3]);
+}
+// desktop: bend every finger by the grip amount
+function poseHand(g){
+  if (palmG) palmG.scale.z = 1;
+  for (const F of fingersXR){
+    const f = F.f, P = F.pts;
+    if (!f.thumb){
+      const lens = [0.042 * f.s, 0.026 * f.s, 0.021 * f.s], curl = [1.35, 1.55, 1.0];
+      P[0].set(side === 1 ? f.x : -f.x, 0, -0.088);
+      let c = 0;
+      for (let k = 0; k < 3; k++){ c += curl[k] * g; P[k + 1].set(0, -Math.sin(c), -Math.cos(c)).multiplyScalar(lens[k]).add(P[k]); }
+    } else {
+      const lens = [0.042, 0.032, 0.026];
+      P[0].set(-0.024 * side, -0.01, -0.012);
+      let psi = side * (0.75 - 0.95 * g), th = 0.25 + 0.35 * g;
+      for (let k = 0; k < 3; k++){
+        P[k + 1].set(-Math.sin(psi) * Math.cos(th), -Math.sin(th), -Math.cos(psi) * Math.cos(th)).multiplyScalar(lens[k]).add(P[k]);
+        th += 0.35 * g; psi -= side * 0.25 * g;
+      }
+    }
+    placeFinger(F);
+  }
+}
+// headset: copy each tracked finger joint into the model
+const _w = new THREE.Vector3();
+function poseHandXR(h){
+  root.updateMatrixWorld(true);
+  const mid = h.joints['middle-finger-phalanx-proximal'];
+  if (palmG && mid){ _w.copy(mid.position); root.worldToLocal(_w); palmG.scale.z = Math.min(1.4, Math.max(0.7, -_w.z / 0.088)); }
+  for (const F of fingersXR){
+    let ok = true;
+    F.f.j.forEach((name, k) => { const jt = h.joints[name]; if (!jt) { ok = false; return; } F.pts[k].copy(jt.position); root.worldToLocal(F.pts[k]); });
+    if (ok) placeFinger(F);
+  }
+}
+buildBody(); buildHand();
+function calloutTex(text){
+  const w = 640, h = 120, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(10,45,100,0.85)'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 18); x.fill();
+  x.strokeStyle = '#dff1ff'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = '#ffffff'; x.font = 'bold 44px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+[['Socket shell ≈ 175 mm long', [0, 0.1, 0.21]], ['Flex relief window (100 mm)', [0.1, 0.035, 0.12]], ['FSR strip over bony spot', [-0.1, -0.005, 0.23]],
+ ['EMG electrode (flexors)', [0, -0.085, 0.21]], ['Distal mount: 60–80% infill', [0, -0.065, 0.025]], ['Alert light: G / Y / R', [-0.07, 0.085, 0.09]]].forEach(([t, p]) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: calloutTex(t), depthTest:false, transparent:true}));
+  sp.scale.set(0.1, 0.019, 1); sp.position.set(...p); sp.renderOrder = 11; sp.visible = false; root.add(sp); callouts.push(sp);
+});
+function toggleBlueprint(){
+  blueprint = !blueprint; applyBlueprint(blueprint);
+  $('bp').setAttribute('aria-pressed', blueprint); stage.classList.toggle('bp', blueprint);
+}
+
+// ---------- state ----------
+let grip = 0, gripTarget = 0, exploded = 0, explodeTarget = 0, level = -1;
+const LEVEL_TXT = ['<b>Green:</b> safe pressure', '<b>Yellow:</b> getting tight (about 20–25 mmHg)', '<b>Red:</b> ulcer-risk pressure (near 32 mmHg)'];
+function setLevel(g){
+  const l = g < 0.45 ? 0 : g < 0.8 ? 1 : 2;
+  if (l === level) return; level = l;
+  ledMats.forEach((m, i) => { m.emissiveIntensity = i === l ? 3 : 0.05; m.color.setHex(i === l ? LED_COL[i] : 0x555b66); });
+  M.fsr.color.setHex(LED_COL[l]); M.fsr.emissive.setHex(LED_COL[l]);
+  $('adot').style.color = $('adot').style.background = '#' + LED_COL[l].toString(16).padStart(6, '0');
+  $('atxt').innerHTML = LEVEL_TXT[l];
+}
+setLevel(0);
+
+// layer toggles
+const LAYERS = [['shell','Socket shell & relief windows','#2d4569'],['led','Pressure-alert light','#3ddc84'],['fsr','FSR pressure strips','#2e8b57'],['liner','Silicone liner','#9edfd6'],['limb','Residual limb & bones','#f2c9a6'],['distal','Distal mount & wrist','#c0571f'],['emg','EMG sensors & controller','#d4a843'],['hand','Prosthetic hand','#3a414c']];
+$('layers').innerHTML = LAYERS.map(([k, l, c]) => `<label class="chk"><input type="checkbox" data-k="${k}" checked><span class="sw" style="background:${c}"></span>${l}</label>`).join('');
+$('layers').addEventListener('change', e => { const k = e.target.dataset.k; if (k) parts[k].visible = e.target.checked; });
+
+$('grip').addEventListener('input', e => { gripTarget = e.target.value / 100; });
+function toggleCut(){ cut = !cut; $('cut').setAttribute('aria-pressed', cut); buildBody(); }
+function toggleExplode(){ explodeTarget = explodeTarget ? 0 : 1; $('explode').setAttribute('aria-pressed', !!explodeTarget); }
+function setSide(s){ side = s; $('wearL').setAttribute('aria-pressed', s === -1); $('wearR').setAttribute('aria-pressed', s === 1); buildHand(); }
+$('cut').addEventListener('click', toggleCut);
+$('bp').addEventListener('click', toggleBlueprint);
+$('explode').addEventListener('click', toggleExplode);
+$('wearL').addEventListener('click', () => setSide(-1));
+$('wearR').addEventListener('click', () => setSide(1));
+
+// ---------- desktop view placement ----------
+function deskPose(){
+  root.position.set(0, 0, 0); root.quaternion.identity();
+  root.rotation.set(0.25, -Math.PI / 2 + 0.35, 0);
+  root.updateMatrixWorld(true);
+  controls.target.copy(new THREE.Vector3(0, 0, 0.055).applyMatrix4(root.matrixWorld));
+  camera.position.copy(controls.target).add(new THREE.Vector3(0.02, 0.18, 0.78));
+}
+deskPose();
+
+// ---------- tap to identify (desktop) ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+const info = $('info');
+function showInfo(key, x, y){
+  const d = INFO[key]; if (!d) return;
+  $('infoT').textContent = d[0]; $('infoD').textContent = d[1]; info.hidden = false;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  info.style.left = Math.max(12, Math.min(W - info.offsetWidth - 12, x + 14)) + 'px';
+  info.style.top = Math.max(12, Math.min(H - info.offsetHeight - 50, y - info.offsetHeight / 2)) + 'px';
+}
+$('infoX').addEventListener('click', () => info.hidden = true);
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return; const mv = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null; if (mv > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(pickables.filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; }), false);
+  if (!hits.length){ info.hidden = true; return; }
+  showInfo(hits[0].object.userData.part, e.clientX - r.left, e.clientY - r.top);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') info.hidden = true; });
+
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+
+// ---------- XR ----------
+const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
+hands.forEach(h => { scene.add(h); h.addEventListener('connected', e => h.userData.handedness = e.data.handedness); h.addEventListener('disconnected', () => h.userData.handedness = null); });
+const handBy = hd => hands.find(h => h.userData.handedness === hd);
+const TIP = ['index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-finger-tip'];
+
+function labelTexture(lines, w = 512, h = 160){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(17,31,51,0.92)'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 28); x.fill();
+  x.strokeStyle = '#4fd1c5'; x.lineWidth = 6; x.stroke();
+  x.fillStyle = '#ecf3ff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (lines.length === 1){ x.font = 'bold 56px Inter, sans-serif'; x.fillText(lines[0], w / 2, h / 2); }
+  else { x.font = 'bold 44px Inter, sans-serif'; x.fillText(lines[0], w / 2, h * 0.36); x.font = '32px Inter, sans-serif'; x.fillStyle = '#9fb2cc'; x.fillText(lines[1], w / 2, h * 0.7); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const SHORT = {shell:'Socket shell',relief:'Flex relief window',liner:'Silicone liner',fsr:'FSR pressure strip',led:'Pressure-alert light',vent:'Ventilation slots',distal:'Reinforced distal mount',wrist:'Wrist connector',limb:'Residual limb',bone:'Radius & ulna',hand:'Prosthetic hand'};
+const SUB = {shell:'Rigid zone-graded 3D print',relief:'Flexes as muscles bulge',liner:'Cushions skin, holds grip',fsr:'Senses pressure on bony spots',led:'Green · Yellow · Red',vent:'Lets heat and sweat out',distal:'60–80% infill, anti-crack',wrist:'Joins socket to hand',limb:'Scanned relaxed + flexed',bone:'Bony hotspots',hand:'Terminal device'};
+const tag = new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false, transparent:true})); tag.scale.set(0.12, 0.0375, 1); tag.visible = false; tag.renderOrder = 10; scene.add(tag);
+let tagKey = null;
+
+// floating tab bar (stays put in the room, press with either index finger)
+function tabTexture(text, on){
+  const w = 384, h = 200, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = on ? '#4fd1c5' : '#173055'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 36); x.fill();
+  x.strokeStyle = on ? '#ffffff' : '#4fd1c5'; x.lineWidth = 8; x.stroke();
+  x.fillStyle = on ? '#062421' : '#ecf3ff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 64px Inter, sans-serif';
+  x.fillText(text, w / 2, h / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const bar = new THREE.Group(); scene.add(bar); bar.visible = false;
+const barBg = new THREE.Mesh(new THREE.PlaneGeometry(0.565, 0.075), new THREE.MeshBasicMaterial({color:0x0b1522, transparent:true, opacity:0.75}));
+barBg.position.z = -0.002; bar.add(barBg);
+let barPlaced = false;
+const TABS = [
+  {t:'Cutaway', on:() => cut, act:() => toggleCut()},
+  {t:'Explode', on:() => !!explodeTarget, act:() => toggleExplode()},
+  {t:'Blueprint', on:() => blueprint, act:() => toggleBlueprint()},
+  {t:'Hand', on:() => parts.hand.visible, act:() => { parts.hand.visible = !parts.hand.visible; const cb = document.querySelector('#layers input[data-k="hand"]'); if (cb) cb.checked = parts.hand.visible; }},
+  {t: 'Swap arm', on:() => false, act:() => setSide(-side)},
+  {t:'Move bar', on:() => false, act:() => { barPlaced = false; }}
+];
+const TW = 0.085, TH = 0.048;
+TABS.forEach((tb, i) => {
+  tb.tex = [tabTexture(tb.t, false), tabTexture(tb.t, true)];
+  tb.mesh = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({map: tb.tex[0], transparent:true}));
+  tb.mesh.position.x = (i - (TABS.length - 1) / 2) * (TW + 0.007);
+  bar.add(tb.mesh); tb.inside = false; tb.cool = 0;
+});
+function placeBar(){
+  const cam = renderer.xr.getCamera(); cam.getWorldPosition(tmpV); cam.getWorldDirection(tmpV2);
+  tmpV2.y = 0; if (tmpV2.lengthSq() < 1e-6) tmpV2.set(0, 0, -1); tmpV2.normalize();
+  bar.position.copy(tmpV).addScaledVector(tmpV2, 0.4); bar.position.y = tmpV.y - 0.25;
+  bar.rotation.set(0, Math.atan2(-tmpV2.x, -tmpV2.z), 0, 'YXZ'); bar.rotation.x = -0.55;
+  barPlaced = true;
+}
+const local = new THREE.Vector3();
+function updateBar(dt){
+  if (!barPlaced) placeBar();
+  bar.visible = true;
+  const tips = hands.map(h => h.joints && h.joints['index-finger-tip']).filter(j => j && j.visible !== false);
+  for (const tb of TABS){
+    tb.cool -= dt;
+    let inside = false;
+    for (const tip of tips){
+      local.copy(tip.position); tb.mesh.worldToLocal(local);
+      if (Math.abs(local.x) < TW / 2 + 0.004 && Math.abs(local.y) < TH / 2 + 0.004 && local.z < 0.012 && local.z > -0.035){ inside = true; break; }
+    }
+    if (inside && !tb.inside && tb.cool <= 0){ tb.act(); tb.cool = 0.5; }
+    tb.inside = inside;
+    const on = tb.on() || inside;
+    const want = tb.tex[on ? 1 : 0];
+    if (tb.mesh.material.map !== want){ tb.mesh.material.map = want; tb.mesh.material.needsUpdate = true; }
+    tb.mesh.position.z = inside ? -0.004 : 0;
+  }
+}
+
+let inXR = false, xrStartPlaced = false, xrPoseHand = null;
+renderer.xr.addEventListener('sessionstart', () => { inXR = true; xrStartPlaced = false; barPlaced = false; info.hidden = true; scene.background = null; });
+renderer.xr.addEventListener('sessionend', () => { inXR = false; bar.visible = false; barPlaced = false; tag.visible = false; root.scale.setScalar(1); deskPose(); });
+
+async function enterXR(){
+  const msg = $('xrmsg'); msg.hidden = true;
+  const fail = t => { msg.hidden = false; msg.textContent = t; };
+  if (!navigator.xr) return fail('Mixed reality isn\'t available here. Open this page in the Meta Quest Browser from a secure web address (see "How to use it on your Meta Quest 3S" below).');
+  let mode = null;
+  try { if (await navigator.xr.isSessionSupported('immersive-ar')) mode = 'immersive-ar'; else if (await navigator.xr.isSessionSupported('immersive-vr')) mode = 'immersive-vr'; } catch {}
+  if (!mode) return fail('This browser or view can\'t start mixed reality. On the Quest, open the page directly from its own web address, not inside the Claude app (see the steps below).');
+  try {
+    const s = await navigator.xr.requestSession(mode, {requiredFeatures:['local-floor'], optionalFeatures:['hand-tracking']});
+    await renderer.xr.setSession(s);
+  } catch (err) {
+    fail('The headset refused to start mixed reality here (' + (err && err.name || 'error') + '). Open the page directly in the Quest Browser from a secure address, then try again.');
+  }
+}
+$('xr').addEventListener('click', enterXR);
+
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+function xrFrame(dt, t){
+  const wearHand = handBy(side === 1 ? 'right' : 'left');
+  const otherHand = handBy(side === 1 ? 'left' : 'right');
+  const wrist = wearHand && wearHand.joints['wrist'];
+  const tracked = wrist && wrist.visible !== false && wearHand.joints['index-finger-tip'];
+  xrPoseHand = tracked ? wearHand : null;
+  if (tracked){
+    root.position.copy(wrist.position); root.quaternion.copy(wrist.quaternion);
+    let d = 0; for (const k of TIP){ const j = wearHand.joints[k]; if (j) d += j.position.distanceTo(wrist.position); }
+    d /= TIP.length; gripTarget = Math.min(1, Math.max(0, (0.165 - d) / (0.165 - 0.095)));
+  } else {
+    if (!xrStartPlaced){
+      const cam = renderer.xr.getCamera(); cam.getWorldPosition(tmpV); cam.getWorldDirection(tmpV2); tmpV2.y = 0; tmpV2.normalize();
+      root.position.copy(tmpV).addScaledVector(tmpV2, 0.45); root.position.y -= 0.15;
+      root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(tmpV2.x, tmpV2.z) + Math.PI / 2);
+      xrStartPlaced = true;
+    }
+    gripTarget = 0.5 + 0.5 * Math.sin(t * 0.8);
+  }
+  updateBar(dt);
+  // point with the other hand's index finger to identify a part
+  const it = otherHand && otherHand.joints['index-finger-tip'], id = otherHand && otherHand.joints['index-finger-phalanx-distal'];
+  if (it && id && it.visible !== false){
+    tmpV2.subVectors(it.position, id.position).normalize();
+    ray.set(it.position, tmpV2); ray.far = 0.05;
+    const hits = ray.intersectObjects(pickables.filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; }), false);
+    if (hits.length){
+      const k = hits[0].object.userData.part;
+      if (k !== tagKey){ tagKey = k; tag.material.map && tag.material.map.dispose(); tag.material.map = labelTexture([SHORT[k] || k, SUB[k] || '']); tag.material.needsUpdate = true; }
+      tag.position.copy(hits[0].point); tag.position.y += 0.04; tag.visible = true;
+    } else { tag.visible = false; tagKey = null; }
+  } else { tag.visible = false; tagKey = null; }
+}
+
+// ---------- simulated EMG ----------
+const emgC = $('emg'), ex2 = emgC.getContext('2d');
+const N = 340, bufF = new Float32Array(N), bufE = new Float32Array(N); let head = 0, prevG = 0, acc = 0, emgFrame = 0;
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const emgTex = new THREE.CanvasTexture(emgC); emgTex.colorSpace = THREE.SRGBColorSpace;
+const emgPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.092), new THREE.MeshBasicMaterial({map: emgTex, transparent:true}));
+emgPanel.position.set(0, 0.09, -0.01); emgPanel.rotation.x = 0.35; bar.add(emgPanel);
+function drawLane(buf, y0, h, col, label, act){
+  const W = emgC.width;
+  ex2.fillStyle = '#9fb2cc'; ex2.font = '600 22px Inter, sans-serif'; ex2.textAlign = 'left'; ex2.fillText(label, 14, y0 + 26);
+  ex2.fillStyle = col; ex2.fillText(Math.round(act * 100) + '%', W - 80, y0 + 26);
+  ex2.strokeStyle = col; ex2.lineWidth = 1.6; ex2.beginPath();
+  for (let i = 0; i < N; i++){ const v = buf[(head + i) % N]; const x = 10 + (W - 20) * i / (N - 1), y = y0 + h / 2 + 10 - v * h * 0.36; i ? ex2.lineTo(x, y) : ex2.moveTo(x, y); }
+  ex2.stroke();
+}
+let actF = 0, actE = 0;
+function updateEMG(dt){
+  const vel = (grip - prevG) / Math.max(dt, 1e-3); prevG = grip;
+  actF += (grip - actF) * Math.min(1, dt * 8);
+  const e = Math.min(1, Math.max(0, -vel * 0.9));
+  actE += (e - actE) * Math.min(1, dt * (e > actE ? 12 : 4));
+  acc += dt * 150;
+  while (acc >= 1){ acc--; bufF[head] = gauss() * (0.04 + actF) * 0.55; bufE[head] = gauss() * (0.04 + actE) * 0.55; head = (head + 1) % N; }
+  if ((emgFrame++ % 2) !== 0) return;
+  const W = emgC.width, H = emgC.height;
+  ex2.fillStyle = '#0b1522'; ex2.fillRect(0, 0, W, H);
+  ex2.strokeStyle = '#22395a'; ex2.lineWidth = 1; ex2.beginPath(); ex2.moveTo(0, H / 2); ex2.lineTo(W, H / 2); ex2.stroke();
+  drawLane(bufF, 0, H / 2, '#c77dff', 'Flexors → close', actF);
+  drawLane(bufE, H / 2, H / 2, '#ffb454', 'Extensors → open', actE);
+  if (inXR) emgTex.needsUpdate = true;
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (inXR) xrFrame(dt, t);
+  grip += (gripTarget - grip) * Math.min(1, dt * 10);
+  if (inXR && xrPoseHand) poseHandXR(xrPoseHand); else poseHand(grip);
+  setLevel(grip); updateEMG(dt);
+  exploded += (explodeTarget - exploded) * Math.min(1, dt * 6);
+  for (const k in parts){ const b = base[k]; parts[k].position.set(b[0] * exploded, b[1] * exploded, b[2] * exploded); }
+  if (!inXR) controls.update();
+  renderer.render(scene, camera);
+});
+}
+</script>
+</body>
+</html>
